@@ -157,6 +157,12 @@ export function ThemeProvider({
     _activeTheme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    return () => {
+      _activeTheme = null;
+    };
+  }, []);
+
   const setTheme = useCallback(
     (name: string) => {
       let nextName = name;

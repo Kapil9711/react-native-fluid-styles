@@ -11,6 +11,13 @@ const mockState = {
 
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
+  if (request === "react") {
+    const actualReact = originalLoad.call(this, request, parent, isMain);
+    return {
+      ...actualReact,
+      useMemo: (fn) => fn(),
+    };
+  }
   if (request === "react-native") {
     return {
       Dimensions: {
@@ -56,6 +63,21 @@ test("responsive scaling & clamping utilities", () => {
 
   assert.equal(lib.wp(50, 400), 200);
   assert.equal(lib.hp(25, 800), 200);
+
+  // fontScale & moderateVerticalScale
+  assert.equal(lib.fontScale(16, undefined, 390), 16);
+  assert.equal(lib.fs(16, undefined, 390), 16);
+  assert.equal(lib.fontScale(0, undefined, 320), 0);
+  assert.equal(lib.fontScale(-4, undefined, 320), 0);
+  assert.equal(lib.fontScale(8, undefined, 320) >= 6, true);
+  assert.ok(lib.fontScale(12, undefined, 320) >= lib.MIN_FONT_SIZE);
+  assert.ok(lib.fontScale(16, undefined, 360) < 16);
+  assert.ok(lib.fontScale(16, undefined, 320) < lib.fontScale(16, undefined, 360));
+  assert.equal(lib.moderateVerticalScale(48, 0.25, 844), 48);
+  assert.equal(lib.mvs(48, 0.3, 568) > lib.vs(48, 568), true);
+  assert.equal(lib.getShortSide(844, 390), 390);
+  assert.equal(lib.getShortSide(390, 0), 390);
+  assert.equal(lib.getShortSide(0, 0), 0);
 });
 
 test("breakpoints and device helpers", () => {
@@ -64,6 +86,10 @@ test("breakpoints and device helpers", () => {
   assert.equal(lib.getDeviceType(390), "phone");
   assert.equal(lib.getDeviceType(640), "fold");
   assert.equal(lib.getDeviceType(768), "tablet");
+  // Landscape phone uses shorter dimension so it remains a phone, not a tablet
+  assert.equal(lib.getDeviceType(844, 390), "phone");
+  assert.equal(lib.getDeviceType(640, 360), "small-phone");
+  assert.equal(lib.getDeviceType(841, 673), "fold");
 
   assert.equal(lib.getLayoutSize(390), "compact");
   assert.equal(lib.getLayoutSize(700), "medium");
@@ -73,6 +99,12 @@ test("breakpoints and device helpers", () => {
   assert.equal(lib.getColumns(700), 2);
   assert.equal(lib.getColumns(1000), 3);
   assert.equal(lib.getColumns(1400), 4);
+
+  mockState.width = 844;
+  mockState.height = 390;
+  assert.equal(lib.IS_PHONE(), true);
+  assert.equal(lib.IS_TABLET(), false);
+  assert.equal(lib.IS_LANDSCAPE(), true);
 
   mockState.width = 820;
   mockState.height = 1180;
@@ -87,13 +119,31 @@ test("breakpoints and device helpers", () => {
   assert.equal(lib.IS_PORTRAIT(), false);
 });
 
-test("createTokens applies tablet multipliers", () => {
+test("createTokens applies device multipliers across small phone, phone, fold, and tablet", () => {
+  const smallPhoneTokens = lib.createTokens({
+    ms: (size) => size,
+    vs: (size) => size,
+    isTablet: false,
+    isFold: false,
+    isPhone: false,
+    isSmallPhone: true,
+  });
+
   const phoneTokens = lib.createTokens({
     ms: (size) => size,
     vs: (size) => size,
     isTablet: false,
     isFold: false,
     isPhone: true,
+    isSmallPhone: false,
+  });
+
+  const foldTokens = lib.createTokens({
+    ms: (size) => size,
+    vs: (size) => size,
+    isTablet: false,
+    isFold: true,
+    isPhone: false,
     isSmallPhone: false,
   });
 
@@ -106,11 +156,74 @@ test("createTokens applies tablet multipliers", () => {
     isSmallPhone: false,
   });
 
+  assert.ok(smallPhoneTokens.font.md < phoneTokens.font.md);
+  assert.ok(smallPhoneTokens.spacing.lg < phoneTokens.spacing.lg);
   assert.equal(phoneTokens.font.md, 16);
+  assert.equal(foldTokens.font.md, 18); // Math.round(16 * 1.12)
   assert.equal(tabletTokens.font.md, 20); // 16 * 1.25
   assert.equal(phoneTokens.button.md, 48);
   assert.equal(tabletTokens.button.md, 55); // Math.round(48 * 1.15)
   assert.equal(tabletTokens.radius.full, 999);
+});
+
+test("useResponsive scales fonts, spacing, and controls cleanly across every device", () => {
+  const measure = (width, height) => {
+    mockState.width = width;
+    mockState.height = height;
+    return lib.useResponsive();
+  };
+
+  const se1 = measure(320, 568);
+  const smallAndroid = measure(360, 640);
+  const compactPhone = measure(375, 667);
+  const basePhone = measure(390, 844);
+  const largePhone = measure(430, 932);
+  const landscapePhone = measure(844, 390);
+  const fold = measure(673, 841);
+  const tablet = measure(820, 1180);
+  const zeroViewport = measure(0, 0);
+
+  // Small screens scale typography & spacing down without hurting legibility or touch targets
+  assert.equal(se1.tokens.font.xs, 11);
+  assert.equal(se1.tokens.font.md, 14);
+  assert.equal(se1.tokens.font["4xl"], 36);
+  assert.equal(se1.tokens.spacing.lg, 14);
+  assert.ok(se1.tokens.button.sm >= 36);
+  assert.ok(se1.tokens.button.md >= 42);
+
+  assert.equal(smallAndroid.tokens.font.md, 15);
+  assert.ok(smallAndroid.tokens.font["4xl"] < basePhone.tokens.font["4xl"]);
+  assert.ok(smallAndroid.tokens.spacing.lg < basePhone.tokens.spacing.lg);
+
+  assert.equal(compactPhone.tokens.font.md, 16);
+
+  // Base 390x844 preserves exact reference design tokens
+  assert.equal(basePhone.tokens.font.xs, 12);
+  assert.equal(basePhone.tokens.font.md, 16);
+  assert.equal(basePhone.tokens.font["4xl"], 42);
+  assert.equal(basePhone.tokens.spacing.lg, 16);
+  assert.equal(basePhone.tokens.button.md, 48);
+
+  // Monotonic progression across device sizes
+  assert.ok(se1.tokens.font.md < smallAndroid.tokens.font.md);
+  assert.ok(smallAndroid.tokens.font.md < basePhone.tokens.font.md);
+  assert.ok(basePhone.tokens.font.md <= largePhone.tokens.font.md);
+  assert.ok(largePhone.tokens.font.md < fold.tokens.font.md);
+  assert.ok(fold.tokens.font.md < tablet.tokens.font.md);
+
+  // Rotating a phone to landscape keeps deviceType="phone" and avoids tablet font inflation
+  assert.equal(landscapePhone.deviceType, "phone");
+  assert.equal(landscapePhone.isTablet, false);
+  assert.equal(landscapePhone.isLandscape, true);
+  assert.equal(landscapePhone.layoutSize, "medium");
+  assert.equal(landscapePhone.columns, 2);
+  assert.equal(landscapePhone.tokens.font.md, basePhone.tokens.font.md);
+  assert.ok(landscapePhone.tokens.button.md >= 42);
+
+  // Zero-dimension fallback remains safe and bounded
+  assert.equal(zeroViewport.tokens.font.xs, 11);
+  assert.ok(zeroViewport.tokens.button.sm >= 36);
+  assert.equal(zeroViewport.maxContentWidth, 0);
 });
 
 test("createTheme, extendTheme, createThemePair, and buildFluidTheme connect theme to fluid tokens", () => {
@@ -234,6 +347,16 @@ test("createTheme, extendTheme, createThemePair, and buildFluidTheme connect the
   assert.equal(tabletFluid.styles.text.default.color, tabletFluid.colors.text);
   assert.equal(tabletFluid.styles.text.secondary.color, tabletFluid.colors.secondary);
   assert.equal(tabletFluid.styles.Code.backgroundColor, tabletFluid.colors.surface);
+
+  // Typography lineHeight & layout style polish
+  assert.ok(phoneFluid.styles.Text.lineHeight > phoneFluid.styles.Text.fontSize);
+  assert.ok(phoneFluid.styles.H1.lineHeight > phoneFluid.styles.H1.fontSize);
+  assert.equal(phoneFluid.styles.text.small.lineHeight, Math.round(phoneFluid.tokens.font.sm * 1.4));
+  assert.equal(phoneFluid.styles.Button.minHeight, phoneFluid.tokens.button.lg);
+  assert.equal(phoneFluid.styles.Label.alignSelf, "flex-start");
+  assert.equal(phoneFluid.styles.Tag.alignSelf, "flex-start");
+  assert.equal(phoneFluid.styles.col.grow.width, "auto");
+  assert.equal(phoneFluid.styles.col.auto.width, "auto");
 
   // mergeThemeColors ignores undefined values
   const merged = lib.mergeThemeColors(lib.defaultLightColors, {

@@ -3,8 +3,11 @@ import { StyleSheet, useWindowDimensions } from "react-native";
 
 import { getColumns, getDeviceType, getLayoutSize } from "../core/breakpoints";
 import {
+  fontScale,
+  getShortSide,
   heightPercentage,
   moderateScale,
+  moderateVerticalScale,
   scale,
   verticalScale,
   widthPercentage,
@@ -33,14 +36,22 @@ export function useResponsive(): ResponsiveAPI {
   const { width, height } = useWindowDimensions();
 
   return useMemo(() => {
-    const deviceType = getDeviceType(width);
+    const deviceType = getDeviceType(width, height);
     const layoutSize = getLayoutSize(width);
+    // Use the shorter viewport dimension for base scale calculations so rotating
+    // a phone into landscape does not inflate typography or component sizing.
+    const shortSide = getShortSide(width, height);
 
-    // Keep all responsive calculations bound to the current window dimensions.
     const ms = (size: number, factor = 0.25) =>
-      moderateScale(size, factor, width);
+      moderateScale(size, factor, shortSide);
 
     const vs = (size: number) => verticalScale(size, height);
+
+    const mvs = (size: number, factor = 0.25) =>
+      moderateVerticalScale(size, factor, height);
+
+    const fs = (size: number, factor?: number) =>
+      fontScale(size, factor, shortSide);
 
     const r: Omit<ResponsiveAPI, "tokens"> = {
       width,
@@ -63,9 +74,11 @@ export function useResponsive(): ResponsiveAPI {
 
       columns: getColumns(width),
 
-      scale: (size) => scale(size, width),
+      scale: (size) => scale(size, shortSide),
       vs,
       ms,
+      mvs,
+      fs,
       wp: (percent) => widthPercentage(percent, width),
       hp: (percent) => heightPercentage(percent, height),
 

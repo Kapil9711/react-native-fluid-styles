@@ -1,34 +1,96 @@
 import type { ResponsiveAPI, ResponsiveTokens } from "../types";
+import {
+  BASE_WIDTH,
+  getEffectiveWidth,
+  getShortSide,
+  moderateScale,
+  moderateVerticalScale,
+} from "./responsive";
+
+const SPACING_DOWNSCALE_FACTOR = 0.6;
+const SPACING_UPSCALE_FACTOR = 0.25;
+const CONTROL_VERTICAL_FACTOR = 0.3;
+const MIN_CONTROL_HEIGHT = 36;
+
+type CreateTokensInput = Pick<
+  ResponsiveAPI,
+  "ms" | "vs" | "isTablet" | "isFold" | "isPhone" | "isSmallPhone"
+> &
+  Partial<Pick<ResponsiveAPI, "fs" | "mvs" | "width" | "height">>;
 
 /**
  * Generates a complete set of rounded {@link ResponsiveTokens} from a responsive context.
  *
- * Continuous scaling is handled first by `ms()` / `vs()`, and tablet-specific
- * multipliers are applied afterward (`1.25x` font & spacing, `1.2x` icons & avatars,
- * `1.15x` controls & radii) so UI elements remain legible and comfortable on larger screens.
+ * Typography uses balanced font scaling (`fs`, or `ms` with a small-phone fallback),
+ * layout spacing scales proportionally down on narrow screens (`0.6` damping below
+ * `390dp`), interactive controls use damped vertical scaling with touch-target floors,
+ * and foldable (`1.08x–1.12x`) and tablet (`1.15x–1.25x`) multipliers keep proportions
+ * comfortable across larger viewports.
  *
  * @param r - Subset of {@link ResponsiveAPI} providing scaling functions and device flags.
  * @returns Rounded design tokens for typography, spacing, controls, icons, avatars, and cards.
  */
-export function createTokens(
-  r: Pick<
-    ResponsiveAPI,
-    "ms" | "vs" | "isTablet" | "isFold" | "isPhone" | "isSmallPhone"
-  >,
-): ResponsiveTokens {
-  const fontMultiplier = r.isTablet ? 1.25 : 1;
-  const spacingMultiplier = r.isTablet ? 1.25 : 1;
-  const iconMultiplier = r.isTablet ? 1.2 : 1;
-  const controlMultiplier = r.isTablet ? 1.15 : 1;
-  const avatarMultiplier = r.isTablet ? 1.2 : 1;
-  const radiusMultiplier = r.isTablet ? 1.15 : 1;
+export function createTokens(r: CreateTokensInput): ResponsiveTokens {
+  const fontMultiplier = r.isTablet ? 1.25 : r.isFold ? 1.12 : 1;
+  const spacingMultiplier = r.isTablet ? 1.25 : r.isFold ? 1.12 : 1;
+  const iconMultiplier = r.isTablet ? 1.2 : r.isFold ? 1.1 : 1;
+  const controlMultiplier = r.isTablet ? 1.15 : r.isFold ? 1.08 : 1;
+  const avatarMultiplier = r.isTablet ? 1.2 : r.isFold ? 1.1 : 1;
+  const radiusMultiplier = r.isTablet ? 1.15 : r.isFold ? 1.08 : 1;
 
-  const f = (size: number) => Math.round(r.ms(size) * fontMultiplier);
-  const s = (size: number) => Math.round(r.ms(size) * spacingMultiplier);
-  const icon = (size: number) => Math.round(r.ms(size) * iconMultiplier);
-  const control = (size: number) => Math.round(r.vs(size) * controlMultiplier);
-  const avatar = (size: number) => Math.round(r.ms(size) * avatarMultiplier);
-  const radius = (size: number) => Math.round(r.ms(size) * radiusMultiplier);
+  const shortSide =
+    r.width !== undefined
+      ? getShortSide(r.width, r.height ?? r.width)
+      : undefined;
+
+  const scaleSpacingBase = (size: number): number => {
+    if (shortSide !== undefined) {
+      const effectiveWidth = getEffectiveWidth(shortSide);
+      const factor =
+        effectiveWidth < BASE_WIDTH
+          ? SPACING_DOWNSCALE_FACTOR
+          : SPACING_UPSCALE_FACTOR;
+      return moderateScale(size, factor, effectiveWidth);
+    }
+
+    // Fallback when caller omits dimensions and passes custom `ms` (e.g. unit mocks).
+    return r.ms(size) * (r.isSmallPhone ? 0.92 : 1);
+  };
+
+  const scaleFontBase = (size: number): number => {
+    if (r.fs) {
+      return r.fs(size);
+    }
+
+    return r.ms(size) * (r.isSmallPhone ? 0.9 : 1);
+  };
+
+  const scaleControlBase = (size: number): number => {
+    if (r.mvs) {
+      return r.mvs(size, CONTROL_VERTICAL_FACTOR);
+    }
+
+    if (r.height !== undefined) {
+      return moderateVerticalScale(size, CONTROL_VERTICAL_FACTOR, r.height);
+    }
+
+    return r.vs(size);
+  };
+
+  const f = (size: number) => Math.round(scaleFontBase(size) * fontMultiplier);
+  const s = (size: number) =>
+    Math.round(scaleSpacingBase(size) * spacingMultiplier);
+  const icon = (size: number) =>
+    Math.round(scaleSpacingBase(size) * iconMultiplier);
+  const control = (size: number) =>
+    Math.max(
+      Math.min(size, MIN_CONTROL_HEIGHT),
+      Math.round(scaleControlBase(size) * controlMultiplier),
+    );
+  const avatar = (size: number) =>
+    Math.round(scaleSpacingBase(size) * avatarMultiplier);
+  const radius = (size: number) =>
+    Math.round(scaleSpacingBase(size) * radiusMultiplier);
 
   return {
     font: {

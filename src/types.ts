@@ -11,10 +11,11 @@ export type NamedStyles<T> = {
 /**
  * Responsive design tokens generated from the current screen dimensions and device class.
  *
- * All numeric values are rounded to whole pixels and automatically scaled up on tablets.
+ * All numeric values are rounded to whole pixels and automatically calibrated across
+ * small phones, phones, foldables, and tablets.
  */
 export interface ResponsiveTokens {
-  /** Typography font sizes (base sizes 12–56, scaled with `ms` and 1.25x on tablets). */
+  /** Typography font sizes (base sizes 12–56, scaled with `fs`, 1.12x on foldables, 1.25x on tablets). */
   font: {
     xs: number;
     sm: number;
@@ -147,6 +148,10 @@ export interface ResponsiveAPI {
   vs: (size: number) => number;
   /** Moderately scales `size` horizontally with an optional damping `factor` (default `0.25`). */
   ms: (size: number, factor?: number) => number;
+  /** Moderately scales `size` vertically with an optional damping `factor` (default `0.25`). */
+  mvs: (size: number, factor?: number) => number;
+  /** Balanced font scaling with stronger small-screen reduction and a readability floor. */
+  fs: (size: number, factor?: number) => number;
   /** Converts a width percentage (`0–100`) to pixel-rounded dp for the current window width. */
   wp: (percent: number) => number;
   /** Converts a height percentage (`0–100`) to pixel-rounded dp for the current window height. */

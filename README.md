@@ -553,12 +553,12 @@ Available layout & background helpers:
 | `width` / `height`  | `number`                                        | Current window dimensions in dp.                          |
 | `isLandscape`       | `boolean`                                       | `true` when `width > height`.                             |
 | `isPortrait`        | `boolean`                                       | `true` when `height >= width`.                            |
-| `deviceType`        | `"small-phone" \| "phone" \| "fold" \| "tablet"`| Device form-factor bucket.                                |
+| `deviceType`        | `"small-phone" \| "phone" \| "fold" \| "tablet"`| Device form-factor bucket (based on shorter viewport side).|
 | `layoutSize`        | `"compact" \| "medium" \| "expanded"`           | Material-inspired width class.                            |
-| `isSmallPhone`      | `boolean`                                       | `width <= 360`.                                           |
-| `isPhone`           | `boolean`                                       | `360 < width < 600`.                                      |
-| `isFold`            | `boolean`                                       | `600 <= width < 768`.                                     |
-| `isTablet`          | `boolean`                                       | `width >= 768`.                                           |
+| `isSmallPhone`      | `boolean`                                       | `min(width, height) <= 360`.                              |
+| `isPhone`           | `boolean`                                       | `360 < min(width, height) < 600`.                         |
+| `isFold`            | `boolean`                                       | `600 <= min(width, height) < 768`.                        |
+| `isTablet`          | `boolean`                                       | `min(width, height) >= 768`.                              |
 | `isCompact`         | `boolean`                                       | `width < 600`.                                            |
 | `isMedium`          | `boolean`                                       | `600 <= width < 900`.                                     |
 | `isExpanded`        | `boolean`                                       | `width >= 900`.                                           |
@@ -566,6 +566,8 @@ Available layout & background helpers:
 | `scale(size)`       | `(size: number) => number`                      | Clamped horizontal linear scale (`320–420dp` / `390dp`).  |
 | `vs(size)`          | `(size: number) => number`                      | Clamped vertical linear scale (`568–932dp` / `844dp`).    |
 | `ms(size, factor?)` | `(size: number, factor?: number) => number`     | Damped horizontal scale (default `factor = 0.25`).        |
+| `mvs(size, factor?)`| `(size: number, factor?: number) => number`     | Damped vertical scale (default `factor = 0.25`).          |
+| `fs(size, factor?)` | `(size: number, factor?: number) => number`     | Balanced font scale (`0.75` below `390dp`, `min = 11dp`). |
 | `wp(percent)`       | `(percent: number) => number`                   | Pixel-rounded width percentage (`0–100`).                 |
 | `hp(percent)`       | `(percent: number) => number`                   | Pixel-rounded height percentage (`0–100`).                |
 | `maxContentWidth`   | `number`                                        | `Math.max(0, Math.min(width - ms(32), 1200))`.            |
@@ -574,23 +576,23 @@ Available layout & background helpers:
 
 ### Dynamic Design Tokens (`r.tokens`)
 
-| Token Group | Keys & Base Values (dp)                                                                              | Scaler | Tablet Multiplier |
-| ----------- | ---------------------------------------------------------------------------------------------------- | ------ | ----------------- |
-| `font`      | `xs: 12`, `sm: 14`, `md: 16`, `lg: 18`, `xl: 22`, `2xl: 28`, `3xl: 34`, `4xl: 42`, `5xl: 48`, `6xl: 56` | `ms`   | `1.25x`           |
-| `spacing`   | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`, `4xl: 40`                      | `ms`   | `1.25x`           |
-| `padding`   | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`                                 | `ms`   | `1.25x`           |
-| `margin`    | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`, `4xl: 44`, `5xl: 52`           | `ms`   | `1.25x`           |
-| `radius`    | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 28`, `full: 999` (constant)                    | `ms`   | `1.15x`           |
-| `icon`      | `xs: 12`, `sm: 16`, `md: 20`, `lg: 24`, `xl: 32`, `2xl: 40`                                          | `ms`   | `1.2x`            |
-| `button`    | `sm: 40`, `md: 48`, `lg: 56`, `xl: 64`                                                               | `vs`   | `1.15x`           |
-| `input`     | `xs: 40`, `sm: 44`, `md: 52`, `lg: 58`, `xl: 64`                                                     | `vs`   | `1.15x`           |
-| `avatar`    | `sm: 32`, `md: 48`, `lg: 64`, `xl: 80`, `2xl: 120`                                                   | `ms`   | `1.2x`            |
-| `card`      | `radius: 24` (`1.15x` on tablet), `padding: 16` (`1.25x` on tablet)                                  | `ms`   | `1.15x` / `1.25x` |
+| Token Group | Keys & Base Values (dp)                                                                              | Scaler | Fold / Tablet Multiplier |
+| ----------- | ---------------------------------------------------------------------------------------------------- | ------ | ------------------------ |
+| `font`      | `xs: 12`, `sm: 14`, `md: 16`, `lg: 18`, `xl: 22`, `2xl: 28`, `3xl: 34`, `4xl: 42`, `5xl: 48`, `6xl: 56` | `fs`   | `1.12x` / `1.25x`        |
+| `spacing`   | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`, `4xl: 40`                      | `ms` (`0.6` below `390dp`) | `1.12x` / `1.25x` |
+| `padding`   | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`                                 | `ms` (`0.6` below `390dp`) | `1.12x` / `1.25x` |
+| `margin`    | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 24`, `3xl: 32`, `4xl: 44`, `5xl: 52`           | `ms` (`0.6` below `390dp`) | `1.12x` / `1.25x` |
+| `radius`    | `xs: 4`, `sm: 8`, `md: 12`, `lg: 16`, `xl: 20`, `2xl: 28`, `full: 999` (constant)                    | `ms` (`0.6` below `390dp`) | `1.08x` / `1.15x` |
+| `icon`      | `xs: 12`, `sm: 16`, `md: 20`, `lg: 24`, `xl: 32`, `2xl: 40`                                          | `ms` (`0.6` below `390dp`) | `1.1x` / `1.2x`   |
+| `button`    | `sm: 40`, `md: 48`, `lg: 56`, `xl: 64`                                                               | `mvs` (`0.3`, min `36dp`)  | `1.08x` / `1.15x` |
+| `input`     | `xs: 40`, `sm: 44`, `md: 52`, `lg: 58`, `xl: 64`                                                     | `mvs` (`0.3`, min `36dp`)  | `1.08x` / `1.15x` |
+| `avatar`    | `sm: 32`, `md: 48`, `lg: 64`, `xl: 80`, `2xl: 120`                                                   | `ms` (`0.6` below `390dp`) | `1.1x` / `1.2x`   |
+| `card`      | `radius: 24` (`1.08x` fold / `1.15x` tablet), `padding: 16` (`1.12x` fold / `1.25x` tablet)          | `ms` (`0.6` below `390dp`) | `1.08x–1.12x` / `1.15x–1.25x` |
 
 ### Standalone Utilities (Outside Components)
 
-- **Constants**: `BASE_WIDTH` (`390`), `BASE_HEIGHT` (`844`), `MIN_SCALE_WIDTH` (`320`), `MAX_SCALE_WIDTH` (`420`), `MIN_SCALE_HEIGHT` (`568`), `MAX_SCALE_HEIGHT` (`932`).
-- **Scaling**: `clamp`, `getEffectiveWidth`, `getEffectiveHeight`, `scale` (`s`), `verticalScale` (`vs`), `moderateScale` (`ms`), `widthPercentage` (`wp`), `heightPercentage` (`hp`), `SCREEN_WIDTH`, `SCREEN_HEIGHT`.
+- **Constants**: `BASE_WIDTH` (`390`), `BASE_HEIGHT` (`844`), `MIN_SCALE_WIDTH` (`320`), `MAX_SCALE_WIDTH` (`420`), `MIN_SCALE_HEIGHT` (`568`), `MAX_SCALE_HEIGHT` (`932`), `MIN_FONT_SIZE` (`11`).
+- **Scaling**: `clamp`, `getShortSide`, `getEffectiveWidth`, `getEffectiveHeight`, `scale` (`s`), `verticalScale` (`vs`), `moderateScale` (`ms`), `moderateVerticalScale` (`mvs`), `fontScale` (`fs`), `widthPercentage` (`wp`), `heightPercentage` (`hp`), `SCREEN_WIDTH`, `SCREEN_HEIGHT`.
 - **Breakpoints**: `getScreenWidth`, `getScreenHeight`, `getDeviceType`, `getLayoutSize`, `getColumns`.
 - **Non-reactive helpers**: `IS_SMALL_PHONE`, `IS_PHONE`, `IS_FOLD`, `IS_TABLET`, `IS_LANDSCAPE`, `IS_PORTRAIT`.
 - **Theme builders**: `createTheme`, `createThemePair`, `extendTheme`, `buildFluidTheme`, `mergeThemeColors`, `getThemeKey`, `getActiveTheme`.

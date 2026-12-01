@@ -18,6 +18,15 @@ export const MIN_SCALE_HEIGHT = 568;
 /** Maximum effective height used when computing clamped vertical scales. */
 export const MAX_SCALE_HEIGHT = 932;
 
+/** Minimum readable font floor (dp) enforced by {@link fontScale} for standard text sizes. */
+export const MIN_FONT_SIZE = 11;
+
+/** Default damping factor used when downscaling typography below {@link BASE_WIDTH}. */
+const FONT_DOWNSCALE_FACTOR = 0.75;
+
+/** Default damping factor used when upscaling typography above {@link BASE_WIDTH}. */
+const FONT_UPSCALE_FACTOR = 0.25;
+
 const getWindow = () => Dimensions.get("window");
 
 /**
@@ -44,6 +53,21 @@ export const SCREEN_HEIGHT = (): number => getWindow().height;
  */
 export const clamp = (value: number, min: number, max: number): number => {
   return Math.min(Math.max(value, min), max);
+};
+
+/**
+ * Returns the shorter positive dimension for a viewport (`width`, `height`),
+ * falling back to whichever dimension is positive when the other is `0`.
+ */
+export const getShortSide = (
+  width: number = SCREEN_WIDTH(),
+  height: number = SCREEN_HEIGHT(),
+): number => {
+  if (width > 0 && height > 0) {
+    return Math.min(width, height);
+  }
+
+  return Math.max(width, height, 0);
 };
 
 /**
@@ -118,6 +142,60 @@ export const moderateScale = (
 
 /** Shorthand alias for {@link moderateScale}. */
 export const ms = moderateScale;
+
+/**
+ * Applies damped vertical scaling to `size`. Useful for interactive control
+ * heights (buttons, inputs) so touch targets stay usable on shorter screens.
+ *
+ * @param size - Base vertical size in dp.
+ * @param factor - Damping factor between `0` (no scaling) and `1` (full {@link verticalScale}). Defaults to `0.25`.
+ * @param height - Optional window height override.
+ * @returns Moderately scaled vertical size in dp.
+ */
+export const moderateVerticalScale = (
+  size: number,
+  factor = 0.25,
+  height: number = SCREEN_HEIGHT(),
+): number => {
+  return size + (verticalScale(size, height) - size) * factor;
+};
+
+/** Shorthand alias for {@link moderateVerticalScale}. */
+export const mvs = moderateVerticalScale;
+
+/**
+ * Applies balanced typography scaling across compact and large screens.
+ *
+ * Below {@link BASE_WIDTH} (`390dp`), applies a stronger downscale factor (`0.75`
+ * by default) so headings and body copy do not appear oversized on `320–360dp`
+ * screens, while preserving a readability floor of {@link MIN_FONT_SIZE} (`11dp`,
+ * or `size` if already smaller). Above `BASE_WIDTH`, uses gentle `0.25` damping.
+ *
+ * @param size - Base font size in dp.
+ * @param factor - Optional damping factor override.
+ * @param width - Optional window width override.
+ * @returns Scaled font size in dp.
+ */
+export const fontScale = (
+  size: number,
+  factor?: number,
+  width: number = SCREEN_WIDTH(),
+): number => {
+  if (size <= 0) {
+    return 0;
+  }
+
+  const effectiveWidth = getEffectiveWidth(width);
+  const resolvedFactor =
+    factor ??
+    (effectiveWidth < BASE_WIDTH ? FONT_DOWNSCALE_FACTOR : FONT_UPSCALE_FACTOR);
+  const scaled = moderateScale(size, resolvedFactor, effectiveWidth);
+
+  return Math.max(Math.min(size, MIN_FONT_SIZE), scaled);
+};
+
+/** Shorthand alias for {@link fontScale}. */
+export const fs = fontScale;
 
 /**
  * Converts a percentage of the window width (`0`–`100`) into density-independent

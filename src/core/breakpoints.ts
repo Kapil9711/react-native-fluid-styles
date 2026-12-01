@@ -32,20 +32,42 @@ export function getScreenHeight(): number {
 }
 
 /**
- * Determines the {@link DeviceType} for a given `width`.
+ * Returns the shorter positive dimension when both `width` and `height` are
+ * available, so device form-factor classification remains stable across rotation.
+ */
+function resolveDeviceReferenceWidth(width?: number, height?: number): number {
+  const w = width ?? getScreenWidth();
+  const h = width === undefined ? (height ?? getScreenHeight()) : height;
+
+  if (h !== undefined && w > 0 && h > 0) {
+    return Math.min(w, h);
+  }
+
+  return w > 0 ? w : (h ?? 0);
+}
+
+/**
+ * Determines the {@link DeviceType} for a given viewport.
+ *
+ * When `height` is provided (or omitted together with `width`), the shorter
+ * positive dimension is used so a phone rotated to landscape is not misclassified
+ * as a tablet. Passing only `width` classifies directly against `width`.
  *
  * @param width - Window width in dp (defaults to current window width).
+ * @param height - Optional window height in dp (defaults to current window height when `width` is omitted).
  */
-export function getDeviceType(width: number = getScreenWidth()): DeviceType {
-  if (width <= 360) {
+export function getDeviceType(width?: number, height?: number): DeviceType {
+  const reference = resolveDeviceReferenceWidth(width, height);
+
+  if (reference <= 360) {
     return "small-phone";
   }
 
-  if (width < 600) {
+  if (reference < 600) {
     return "phone";
   }
 
-  if (width < 768) {
+  if (reference < 768) {
     return "fold";
   }
 
